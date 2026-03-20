@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Deadline Tracker</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>AI Deadline Assistant</h1>
+            <p class="subtitle">Stay on top of your tasks</p>
+        </header>
+
+        {% if recommended_task %}
+        <section class="recommended-task">
+            <h2><span class="sparkle">✨</span> Recommended Next Task</h2>
+            <div class="card recommended-card">
+                <div class="card-info">
+                    <h3>{{ recommended_task.title }}</h3>
+                    <p class="due-date">Due: {{ recommended_task.due_date_str }}</p>
+                    <span class="badge badge-{{ recommended_task.priority|lower }}">{{ recommended_task.priority }}</span>
+                </div>
+                <div class="card-actions">
+                    <a href="{{ url_for('delete_task', task_id=recommended_task.id) }}" class="btn-done">Mark Done</a>
+                </div>
+            </div>
+        </section>
+        {% endif %}
+
+        <div class="main-grid">
+            <section class="add-task-section">
+                <div class="card form-card">
+                    <h2>Add New Deadline</h2>
+                    <form action="{{ url_for('add_task') }}" method="POST">
+                        <div class="form-group">
+                            <label for="title">Task Title</label>
+                            <input type="text" id="title" name="title" required placeholder="What do you need to do?">
+                        </div>
+                        <div class="form-group">
+                            <label for="due_date">Due Date & Time</label>
+                            <input type="datetime-local" id="due_date" name="due_date" required>
+                        </div>
+                        <button type="submit" class="btn-primary">Add Deadline</button>
+                    </form>
+                </div>
+            </section>
+
+            <section class="task-list-section">
+                <h2>Your Deadlines</h2>
+                <div class="task-list">
+                    {% if tasks %}
+                        {% for task in tasks %}
+                            <div class="card task-card {% if task.is_urgent %}urgent{% endif %} {% if task.is_past %}past{% endif %}">
+                                <div class="task-content">
+                                    <div class="task-header">
+                                        <h3>{{ task.title }}</h3>
+                                        <span class="badge badge-{{ task.priority|lower }}">{{ task.priority }}</span>
+                                    </div>
+                                    <div class="task-details">
+                                        <p class="due-date">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                            {{ task.due_date_str }}
+                                        </p>
+                                        {% if task.is_urgent and not task.is_past %}
+                                            <p class="urgent-warning">Less than 24 hours left!</p>
+                                        {% endif %}
+                                        {% if task.is_past %}
+                                            <p class="past-warning">Deadline has passed!</p>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                <div class="task-actions">
+                                    <a href="{{ url_for('delete_task', task_id=task.id) }}" class="btn-delete" title="Delete Task">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
+                                    </a>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="empty-state">
+                            <p>No deadlines yet. Add one to get started!</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </section>
+        </div>
+    </div>
+</body>
+</html>
