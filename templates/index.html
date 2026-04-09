@@ -1,92 +1,533 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Deadline Tracker</title>
+    <title>TaskFlow AI • Gamified</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
 </head>
+
 <body>
-    <div class="container">
-        <header>
-            <h1>AI Deadline Assistant</h1>
-            <p class="subtitle">Stay on top of your tasks</p>
-        </header>
-
-        {% if recommended_task %}
-        <section class="recommended-task">
-            <h2><span class="sparkle">✨</span> Recommended Next Task</h2>
-            <div class="card recommended-card">
-                <div class="card-info">
-                    <h3>{{ recommended_task.title }}</h3>
-                    <p class="due-date">Due: {{ recommended_task.due_date_str }}</p>
-                    <span class="badge badge-{{ recommended_task.priority|lower }}">{{ recommended_task.priority }}</span>
-                </div>
-                <div class="card-actions">
-                    <a href="{{ url_for('delete_task', task_id=recommended_task.id) }}" class="btn-done">Mark Done</a>
-                </div>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="ph-fill ph-target"></i>
+                <span>TaskFlow AI</span>
             </div>
-        </section>
-        {% endif %}
 
-        <div class="main-grid">
-            <section class="add-task-section">
-                <div class="card form-card">
-                    <h2>Add New Deadline</h2>
-                    <form action="{{ url_for('add_task') }}" method="POST">
-                        <div class="form-group">
-                            <label for="title">Task Title</label>
-                            <input type="text" id="title" name="title" required placeholder="What do you need to do?">
-                        </div>
-                        <div class="form-group">
-                            <label for="due_date">Due Date & Time</label>
-                            <input type="datetime-local" id="due_date" name="due_date" required>
-                        </div>
-                        <button type="submit" class="btn-primary">Add Deadline</button>
-                    </form>
+            <nav class="nav-menu">
+                <a href="#" class="nav-item active" data-view="dashboard"><i class="ph ph-squares-four"></i>
+                    Dashboard</a>
+                <a href="#" class="nav-item" data-view="calendar"><i class="ph ph-calendar-blank"></i> Calendar</a>
+                <a href="#" class="nav-item" data-view="analytics"><i class="ph ph-chart-line-up"></i> Analytics</a>
+                <a href="#" class="nav-item" data-view="settings"><i class="ph ph-gear"></i> Settings</a>
+            </nav>
+
+            <div class="gamification-card">
+                <div class="level-header">
+                    <div class="level-badge">LVL {{ user_stats.level }}</div>
+                    <div class="streak">
+                        <span>🔥 {{ user_stats.streak }} day streak</span>
+                    </div>
                 </div>
-            </section>
+                <div class="xp-info">
+                    <span>{{ user_stats.current_xp }} XP</span>
+                    <span>{{ user_stats.level_threshold }} XP</span>
+                </div>
+                <div class="xp-bar-container">
+                    <div class="xp-bar" id="xp-bar" data-progress="{{ user_stats.xp_progress }}"></div>
+                </div>
+                <p class="xp-hint">Complete tasks to level up!</p>
+            </div>
+        </aside>
 
-            <section class="task-list-section">
-                <h2>Your Deadlines</h2>
-                <div class="task-list">
-                    {% if tasks %}
-                        {% for task in tasks %}
-                            <div class="card task-card {% if task.is_urgent %}urgent{% endif %} {% if task.is_past %}past{% endif %}">
-                                <div class="task-content">
+        <!-- Main Content -->
+        <main class="main-content">
+
+            <!-- Dashboard View -->
+            <div id="view-dashboard" class="app-view active">
+                <header class="main-header">
+                    <div>
+                        <h1>Welcome Back</h1>
+                        <p class="subtitle">Conquer your deadlines and level up your productivity.</p>
+                    </div>
+                </header>
+
+                <div class="stats-grid">
+                    <!-- Stat Card 1 -->
+                    <div class="stat-card" style="background-color: var(--accent-green); color: #1e3a24;">
+                        <span class="stat-label">Pending Quests</span>
+                        <h2>{{ tasks|selectattr('status', 'equalto', 'pending')|list|length }}</h2>
+                        <img src="https://cdn-icons-png.flaticon.com/512/190/190411.png"
+                            style="width:40px; position:absolute; right:20px; top:20px; opacity:0.2;">
+                    </div>
+
+                    <!-- Stat Card 2 -->
+                    <div class="stat-card" style="background-color: var(--accent-yellow); color: #4a3e14;">
+                        <span class="stat-label">Completed Quests</span>
+                        <h2>{{ tasks|selectattr('status', 'equalto', 'completed')|list|length }}</h2>
+                        <img src="https://cdn-icons-png.flaticon.com/512/190/190411.png"
+                            style="width:40px; position:absolute; right:20px; top:20px; opacity:0.2;">
+                    </div>
+
+                    <!-- AI Focus Card -->
+                    {% if recommended_task %}
+                    <div class="stat-card focus-card glow"
+                        style="background: linear-gradient(135deg, #a4acff, #838df2); color: white;">
+                        <span class="stat-label"
+                            style="opacity: 0.9; font-size: 0.8rem; text-transform: uppercase; font-weight:700;">AI
+                            Recommended Note</span>
+                        <h2 style="font-size: 1.1rem; margin-top: 5px; font-weight: 500;">{{ recommended_task.title }}
+                            ({{ recommended_task.due_date_str }})</h2>
+                        <a href="{{ url_for('complete_task', task_id=recommended_task.id) }}"
+                            class="btn-complete focus-btn" data-xp="{{ recommended_task.xp_value }}"
+                            style="margin-top: 10px; display: inline-block;">
+                            <i class="ph ph-check"></i> Complete
+                        </a>
+                    </div>
+                    {% else %}
+                    <div class="stat-card focus-card"
+                        style="background: linear-gradient(135deg, #a4acff, #838df2); color: white; display:flex; align-items:center; justify-content:center;">
+                        <h2 style="font-size: 1.1rem; font-weight: 500;">All caught up!</h2>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Tasks Area -->
+                <div class="tasks-area">
+                    <div class="tabs">
+                        <button class="tab-btn active" data-target="all">All Tasks</button>
+                        <button class="tab-btn" data-target="high">High Priority</button>
+                        <button class="tab-btn" data-target="medlow">Med/Low Priority</button>
+                        <button class="tab-btn" data-target="completed">Completed</button>
+                    </div>
+
+                    <div class="task-lists-container">
+                        <!-- ALL TASKS -->
+                        <div class="tab-content active" id="tab-all">
+                            {% for task in tasks if task.status == 'pending' %}
+                            <div class="task-card priority-{{ task.priority|lower }}">
+                                <div class="task-info">
                                     <div class="task-header">
                                         <h3>{{ task.title }}</h3>
                                         <span class="badge badge-{{ task.priority|lower }}">{{ task.priority }}</span>
                                     </div>
-                                    <div class="task-details">
-                                        <p class="due-date">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                            {{ task.due_date_str }}
-                                        </p>
-                                        {% if task.is_urgent and not task.is_past %}
-                                            <p class="urgent-warning">Less than 24 hours left!</p>
-                                        {% endif %}
-                                        {% if task.is_past %}
-                                            <p class="past-warning">Deadline has passed!</p>
-                                        {% endif %}
+                                    <div class="task-meta">
+                                        <span {% if task.is_past %}style="color: #ef4444; font-weight: 700;" {% endif
+                                            %}><i class="ph ph-clock"></i> {{ task.due_date_str }} {% if task.is_past
+                                            %}(Overdue){% endif %}</span>
+                                        <span class="xp-badge">+{{ task.xp_value }} XP</span>
+                                        {% if task.is_urgent and not task.is_past %}<span class="danger-text"><i
+                                                class="ph-fill ph-warning-circle"></i> Urgent!</span>{% endif %}
                                     </div>
                                 </div>
                                 <div class="task-actions">
-                                    <a href="{{ url_for('delete_task', task_id=task.id) }}" class="btn-delete" title="Delete Task">
-                                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
-                                    </a>
+                                    <a href="{{ url_for('complete_task', task_id=task.id) }}"
+                                        class="btn-icon complete focus-btn" data-xp="{{ task.xp_value }}"><i
+                                            class="ph ph-check"></i></a>
+                                    <a href="{{ url_for('delete_task', task_id=task.id) }}" class="btn-icon delete"><i
+                                            class="ph ph-trash"></i></a>
                                 </div>
                             </div>
-                        {% endfor %}
-                    {% else %}
-                        <div class="empty-state">
-                            <p>No deadlines yet. Add one to get started!</p>
+                            {% else %}
+                            <div class="empty-state">No pending tasks. You're all caught up!</div>
+                            {% endfor %}
                         </div>
-                    {% endif %}
+
+                        <!-- HIGH PRIO -->
+                        <div class="tab-content" id="tab-high">
+                            {% for task in tasks if task.status == 'pending' and task.priority == 'HIGH' %}
+                            <div class="task-card priority-{{ task.priority|lower }}">
+                                <div class="task-info">
+                                    <div class="task-header">
+                                        <h3>{{ task.title }}</h3>
+                                        <span class="badge badge-{{ task.priority|lower }}">{{ task.priority }}</span>
+                                    </div>
+                                    <div class="task-meta">
+                                        <span {% if task.is_past %}style="color: #ef4444; font-weight: 700;" {% endif
+                                            %}><i class="ph ph-clock"></i> {{ task.due_date_str }} {% if task.is_past
+                                            %}(Overdue){% endif %}</span>
+                                        <span class="xp-badge">+{{ task.xp_value }} XP</span>
+                                        {% if task.is_urgent and not task.is_past %}<span class="danger-text"><i
+                                                class="ph-fill ph-warning-circle"></i> Urgent!</span>{% endif %}
+                                    </div>
+                                </div>
+                                <div class="task-actions">
+                                    <a href="{{ url_for('complete_task', task_id=task.id) }}"
+                                        class="btn-icon complete focus-btn" data-xp="{{ task.xp_value }}"><i
+                                            class="ph ph-check"></i></a>
+                                    <a href="{{ url_for('delete_task', task_id=task.id) }}" class="btn-icon delete"><i
+                                            class="ph ph-trash"></i></a>
+                                </div>
+                            </div>
+                            {% else %}
+                            <div class="empty-state">No high priority tasks. Breathe easy!</div>
+                            {% endfor %}
+                        </div>
+
+                        <!-- MED/LOW PRIO -->
+                        <div class="tab-content" id="tab-medlow">
+                            {% for task in tasks if task.status == 'pending' and task.priority in ['MEDIUM', 'LOW'] %}
+                            <div class="task-card priority-{{ task.priority|lower }}">
+                                <div class="task-info">
+                                    <div class="task-header">
+                                        <h3>{{ task.title }}</h3>
+                                        <span class="badge badge-{{ task.priority|lower }}">{{ task.priority }}</span>
+                                    </div>
+                                    <div class="task-meta">
+                                        <span {% if task.is_past %}style="color: #ef4444; font-weight: 700;" {% endif
+                                            %}><i class="ph ph-clock"></i> {{ task.due_date_str }} {% if task.is_past
+                                            %}(Overdue){% endif %}</span>
+                                        <span class="xp-badge">+{{ task.xp_value }} XP</span>
+                                        {% if task.is_urgent and not task.is_past %}<span class="danger-text"><i
+                                                class="ph-fill ph-warning-circle"></i> Urgent!</span>{% endif %}
+                                    </div>
+                                </div>
+                                <div class="task-actions">
+                                    <a href="{{ url_for('complete_task', task_id=task.id) }}"
+                                        class="btn-icon complete focus-btn" data-xp="{{ task.xp_value }}"><i
+                                            class="ph ph-check"></i></a>
+                                    <a href="{{ url_for('delete_task', task_id=task.id) }}" class="btn-icon delete"><i
+                                            class="ph ph-trash"></i></a>
+                                </div>
+                            </div>
+                            {% else %}
+                            <div class="empty-state">No medium or low priority tasks.</div>
+                            {% endfor %}
+                        </div>
+
+                        <!-- COMPLETED -->
+                        <div class="tab-content" id="tab-completed">
+                            {% for task in tasks if task.status == 'completed' %}
+                            <div class="task-card completed-task" style="opacity: 0.7; border-left: 4px solid #3b82f6;">
+                                <div class="task-info">
+                                    <h3 style="text-decoration: line-through; color: #8892b0;">{{ task.title }}</h3>
+                                    <div class="task-meta">Completed • Was originally due: {{ task.due_date_str }}</div>
+                                </div>
+                                <div class="task-actions">
+                                    <a href="{{ url_for('delete_task', task_id=task.id) }}" class="btn-icon delete"><i
+                                            class="ph ph-trash"></i></a>
+                                </div>
+                            </div>
+                            {% else %}
+                            <div class="empty-state">No completed tasks yet. Time to get to work!</div>
+                            {% endfor %}
+                        </div>
+                    </div> <!-- Closes .task-lists-container -->
+                </div> <!-- Closes .tasks-area -->
+            </div> <!-- End Dashboard View -->
+
+            <!-- Calendar View -->
+            <div id="view-calendar" class="app-view" style="display:none;">
+                <header class="main-header" style="margin-bottom:1.5rem;">
+                    <div>
+                        <h1>Calendar</h1>
+                        <p class="subtitle">Your upcoming deadline schedule.</p>
+                    </div>
+                </header>
+                <div class="calendar-controls"
+                    style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; padding: 0 1rem;">
+                    <button id="prev-month" class="btn-icon"><i class="ph ph-caret-left"></i></button>
+                    <h2 id="calendar-month-display"
+                        style="font-size: 1.25rem; font-weight: 700; color: var(--text-dark);">Month Year</h2>
+                    <button id="next-month" class="btn-icon"><i class="ph ph-caret-right"></i></button>
                 </div>
-            </section>
-        </div>
+                <div class="calendar-wrapper"
+                    style="background:var(--card-white); border-radius:var(--radius-lg); padding:1.5rem; box-shadow:0 4px 10px rgba(0,0,0,0.02);">
+                    <div class="calendar-days"
+                        style="display:grid; grid-template-columns:repeat(7, 1fr); text-align:center; font-weight:700; color:var(--text-muted); padding-bottom:1rem; border-bottom:1px solid rgba(0,0,0,0.05); margin-bottom:1rem; font-size:0.85rem;">
+                        <div>Sun</div>
+                        <div>Mon</div>
+                        <div>Tue</div>
+                        <div>Wed</div>
+                        <div>Thu</div>
+                        <div>Fri</div>
+                        <div>Sat</div>
+                    </div>
+                    <div class="calendar-grid" id="calendar-grid"
+                        style="display:grid; grid-template-columns:repeat(7, 1fr); gap:0.5rem;">
+                        <!-- JS generated dates -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analytics View -->
+            <div id="view-analytics" class="app-view" style="display:none;">
+                <header class="main-header">
+                    <div>
+                        <h1>Analytics</h1>
+                        <p class="subtitle">Track your deep work and productivity trends.</p>
+                    </div>
+                </header>
+                <div class="stats-grid">
+                    <div class="stat-card" style="background-color: var(--accent-yellow); color: #4a3e14;">
+                        <span class="stat-label">Current Streak</span>
+                        <h2>{{ user_stats.streak }} Days 🔥</h2>
+                    </div>
+                    <div class="stat-card"
+                        style="background-color: var(--card-white); border:1px solid rgba(0,0,0,0.05); color: var(--text-dark);">
+                        <span class="stat-label">Total XP Earned</span>
+                        <h2>{{ user_stats.current_xp + (user_stats.level - 1)*100 }} XP</h2>
+                    </div>
+                </div>
+
+                <h3 style="margin-bottom:1rem; font-size:1.2rem; color:var(--text-dark); margin-top:2rem;">Lifetime
+                    Overview</h3>
+                <div class="stats-grid" style="grid-template-columns: 1fr 1fr; margin-bottom:2rem;">
+                    {% set total_tasks = tasks|length %}
+                    {% set completed_tasks = tasks|selectattr('status', 'equalto', 'completed')|list|length %}
+                    {% set rate = ((completed_tasks / total_tasks * 100) if total_tasks > 0 else 0)|round(0, 'floor') %}
+
+                    <div
+                        style="background:var(--card-white); padding:2rem; border-radius:var(--radius-lg); box-shadow:0 4px 10px rgba(0,0,0,0.02); display:flex; flex-direction:column; align-items:center; justify-content:center;">
+                        <h3 style="margin-bottom:1.5rem; font-size:1.1rem; color:var(--text-dark);">Completion Rate</h3>
+                        <div
+                            style="width:120px; height:120px; border-radius:50%; border:12px solid var(--accent-green); display:flex; align-items:center; justify-content:center; font-size:2rem; font-weight:800; color:var(--text-dark); border-right-color:rgba(0,0,0,0.05);">
+                            {{ rate }}%
+                        </div>
+                    </div>
+
+                    <div
+                        style="background:var(--card-white); padding:2rem; border-radius:var(--radius-lg); box-shadow:0 4px 10px rgba(0,0,0,0.02); display:flex; flex-direction:column; justify-content:center;">
+                        <h3 style="margin-bottom:1.5rem; font-size:1.1rem; color:var(--text-dark);">Task Distribution
+                        </h3>
+                        <div
+                            style="display:flex; justify-content:space-between; margin-bottom:0.75rem; color:var(--text-muted); font-size:1.1rem;">
+                            <span>Completed Quests</span> <span style="font-weight:700; color:var(--accent-green);">{{
+                                completed_tasks }}</span></div>
+                        <div
+                            style="display:flex; justify-content:space-between; margin-bottom:0.75rem; color:var(--text-muted); font-size:1.1rem;">
+                            <span>Pending Quests</span> <span style="font-weight:700; color:#8b5cf6;">{{ total_tasks -
+                                completed_tasks }}</span></div>
+                        <div style="height:1px; background:rgba(0,0,0,0.05); margin:0.5rem 0;"></div>
+                        <div
+                            style="display:flex; justify-content:space-between; margin-top:0.5rem; color:var(--text-muted); font-size:1.1rem;">
+                            <span>Total Created</span> <span style="font-weight:800; color:var(--text-dark);">{{
+                                total_tasks }}</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Settings View -->
+            <div id="view-settings" class="app-view" style="display:none;">
+                <header class="main-header">
+                    <div>
+                        <h1>Settings</h1>
+                        <p class="subtitle">Manage preferences and notifications.</p>
+                    </div>
+                </header>
+                <div class="task-card">
+                    <div class="task-info">
+                        <div>
+                            <h3 style="font-size:1.1rem; color:var(--text-dark); margin-bottom:0.25rem;">Email Alerts
+                            </h3>
+                            <p class="subtitle">Receive 1-day and 1-hour reminders. Configured in .env file.</p>
+                        </div>
+                    </div>
+                    <div class="task-actions">
+                        <button class="btn-primary"
+                            style="padding: 0.5rem 1.5rem; background: var(--accent-green); width:auto; border-radius:2rem;">Active</button>
+                    </div>
+                </div>
+                <div class="task-card">
+                    <div class="task-info">
+                        <div>
+                            <h3 style="font-size:1.1rem; color:var(--text-dark); margin-bottom:0.25rem;">Dark Mode</h3>
+                            <p class="subtitle">Toggle to dark aesthetic. Saves to your local device.</p>
+                        </div>
+                    </div>
+                    <div class="task-actions">
+                        <button id="theme-toggle" class="btn-primary"
+                            style="padding: 0.5rem 1.5rem; background: var(--text-dark); width:auto; cursor:pointer;">Toggle
+                            Theme</button>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- Right Sidebar (Forms) -->
+        <aside class="right-panel">
+            <div class="glass-card form-card">
+                <h3>Add New Quest</h3>
+                <form action="{{ url_for('add_task') }}" method="POST">
+                    <div class="form-group">
+                        <label>Task Title</label>
+                        <input type="text" name="title" required placeholder="What needs to be done?">
+                    </div>
+                    <div class="form-group">
+                        <label>Deadline</label>
+                        <input type="datetime-local" name="due_date" required>
+                    </div>
+                    <button type="submit" class="btn-primary">Add Task</button>
+                </form>
+            </div>
+        </aside>
     </div>
+
+    <script>
+        // Sidebar View Switching Logic
+        const navItems = document.querySelectorAll('.nav-item');
+        const appViews = document.querySelectorAll('.app-view');
+
+        navItems.forEach(item => {
+            item.addEventListener('click', (e) => {
+                e.preventDefault();
+                const targetViewId = 'view-' + item.dataset.view;
+
+                // Update nav items
+                navItems.forEach(n => n.classList.remove('active'));
+                item.classList.add('active');
+
+                // Update views
+                appViews.forEach(v => {
+                    if (v.id === targetViewId) {
+                        v.style.display = 'block';
+                        v.style.animation = 'slideUpFade 0.4s cubic-bezier(0.175, 0.885, 0.32, 1)';
+                    } else {
+                        v.style.display = 'none';
+                    }
+                });
+            });
+        });
+
+        // Tab Switching Logic
+        const tabBtns = document.querySelectorAll('.tab-btn');
+        const tabContents = document.querySelectorAll('.tab-content');
+
+        tabBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                // Remove active class from all
+                tabBtns.forEach(b => b.classList.remove('active'));
+                tabContents.forEach(c => c.classList.remove('active'));
+
+                // Add active class to clicked
+                btn.classList.add('active');
+                document.getElementById('tab-' + btn.dataset.target).classList.add('active');
+            });
+        });
+
+        // Confetti Logic for Complete Buttons
+        const completeBtns = document.querySelectorAll('.btn-complete, .btn-icon.complete');
+        completeBtns.forEach(btn => {
+            btn.addEventListener('click', function (e) {
+                // Prevent immediate navigation
+                e.preventDefault();
+                const url = this.getAttribute('href');
+
+                // Fire confetti
+                confetti({
+                    particleCount: 150,
+                    spread: 70,
+                    origin: { y: 0.6 },
+                    colors: ['#a855f7', '#3b82f6', '#10b981']
+                });
+
+                // Navigate after short delay
+                setTimeout(() => {
+                    window.location.href = url;
+                }, 800);
+            });
+        });
+
+        // Set XP Bar width from data attribute to avoid CSS linting errors on Jinja tags
+        const xpBar = document.getElementById('xp-bar');
+        if (xpBar) {
+            setTimeout(() => {
+                xpBar.style.width = xpBar.dataset.progress + '%';
+            }, 300); // 300ms delay for dramatic fill effect
+        }
+
+        // Calendar Grid Logic
+        const tasksData = [
+            {% for task in tasks %}
+        { title: "{{ task.title|replace('\"', '\\\"')|replace('\n', ' ') }}", date: "{{ task.due_date }}", status: "{{ task.status }}" },
+        {% endfor %}
+        ];
+
+        let currentDate = new Date();
+
+        function renderCalendar() {
+            const tempDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+            const monthDisplay = document.getElementById('calendar-month-display');
+            if (!monthDisplay) return;
+
+            monthDisplay.innerText = tempDate.toLocaleString('default', { month: 'long', year: 'numeric' });
+
+            const grid = document.getElementById('calendar-grid');
+            grid.innerHTML = '';
+
+            const startDay = tempDate.getDay();
+            const daysInMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate();
+
+            for (let i = 0; i < startDay; i++) {
+                grid.innerHTML += `<div style="min-height:90px; padding:0.5rem; background:rgba(0,0,0,0.01); border-radius:8px;"></div>`;
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                let currentStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
+                let dayTasks = tasksData.filter(t => t.date && t.date.startsWith(currentStr));
+
+                let tasksHtml = dayTasks.map(t => {
+                    let color = t.status === 'completed' ? '#10b981' : '#8b5cf6';
+                    return `<div style="font-size:0.75rem; font-weight:600; background:${color}; color:white; padding:3px 6px; border-radius:4px; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${t.title}">${t.title}</div>`;
+                }).join('');
+
+                let isToday = new Date().toDateString() === new Date(currentDate.getFullYear(), currentDate.getMonth(), day).toDateString();
+                let todayStyle = isToday ? `background:var(--accent-purple); color:white;` : `color:var(--text-dark);`;
+
+                grid.innerHTML += `
+                    <div style="min-height:90px; padding:0.5rem; background:var(--bg-main); border:1px solid rgba(0,0,0,0.03); border-radius:8px; display:flex; flex-direction:column; transition:transform 0.2s;">
+                        <span style="font-weight:700; width:28px; height:28px; display:flex; align-items:center; justify-content:center; border-radius:50%; ${todayStyle}">${day}</span>
+                        <div style="flex:1; display:flex; flex-direction:column;">${tasksHtml}</div>
+                    </div>
+                `;
+            }
+        }
+
+        renderCalendar();
+        document.getElementById('prev-month')?.addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth() - 1); renderCalendar(); });
+        document.getElementById('next-month')?.addEventListener('click', () => { currentDate.setMonth(currentDate.getMonth() + 1); renderCalendar(); });
+
+        // Functional Setting: Dark Mode Toggler
+        const themeToggle = document.getElementById('theme-toggle');
+        if (themeToggle) {
+            themeToggle.addEventListener('click', () => {
+                document.body.classList.toggle('dark-theme');
+                if (document.body.classList.contains('dark-theme')) {
+                    document.documentElement.style.setProperty('--bg-main', '#1a1a2e');
+                    document.documentElement.style.setProperty('--bg-sidebar', '#111122');
+                    document.documentElement.style.setProperty('--card-white', '#16213e');
+                    document.documentElement.style.setProperty('--text-dark', '#f8f8f8');
+                    document.documentElement.style.setProperty('--text-muted', '#a1a1aa');
+                    localStorage.setItem('theme', 'dark');
+                } else {
+                    document.documentElement.style.setProperty('--bg-main', '#f6f5ef');
+                    document.documentElement.style.setProperty('--bg-sidebar', '#131022');
+                    document.documentElement.style.setProperty('--card-white', '#ffffff');
+                    document.documentElement.style.setProperty('--text-dark', '#222222');
+                    document.documentElement.style.setProperty('--text-muted', '#6b7280');
+                    localStorage.setItem('theme', 'light');
+                }
+            });
+            // Automatically apply theme on load if saved
+            if (localStorage.getItem('theme') === 'dark') {
+                document.body.classList.add('dark-theme');
+                document.documentElement.style.setProperty('--bg-main', '#1a1a2e');
+                document.documentElement.style.setProperty('--bg-sidebar', '#111122');
+                document.documentElement.style.setProperty('--card-white', '#16213e');
+                document.documentElement.style.setProperty('--text-dark', '#f8f8f8');
+                document.documentElement.style.setProperty('--text-muted', '#a1a1aa');
+            }
+        }
+    </script>
 </body>
+
 </html>
